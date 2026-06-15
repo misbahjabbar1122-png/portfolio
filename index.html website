@@ -1,0 +1,924 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>AI Agents Studio</title>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet"/>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #080810;
+      --surface:   #0f0f1a;
+      --card:      #13131f;
+      --border:    #1e1e35;
+      --purple:    #7c3aed;
+      --violet:    #a855f7;
+      --glow:      #c084fc;
+      --text:      #e2e2f0;
+      --muted:     #6b6b8a;
+      --white:     #ffffff;
+      --font-display: 'Space Grotesk', sans-serif;
+      --font-mono:    'Space Mono', monospace;
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-display);
+      line-height: 1.6;
+      overflow-x: hidden;
+    }
+
+    /* ── NOISE TEXTURE OVERLAY ── */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+      pointer-events: none;
+      z-index: 0;
+      opacity: 0.5;
+    }
+
+    /* ── AMBIENT GLOW ORBS ── */
+    .orb {
+      position: fixed;
+      border-radius: 50%;
+      filter: blur(120px);
+      pointer-events: none;
+      z-index: 0;
+      opacity: 0.15;
+    }
+    .orb-1 { width: 600px; height: 600px; background: var(--purple); top: -200px; left: -150px; }
+    .orb-2 { width: 500px; height: 500px; background: var(--violet); bottom: -100px; right: -100px; }
+
+    /* ── NAV ── */
+    nav {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 1.2rem 5%;
+      background: rgba(8, 8, 16, 0.8);
+      backdrop-filter: blur(16px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .nav-logo {
+      font-family: var(--font-mono);
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--white);
+      letter-spacing: -0.02em;
+    }
+    .nav-logo span { color: var(--glow); }
+
+    .nav-links { display: flex; gap: 2rem; list-style: none; }
+    .nav-links a {
+      color: var(--muted);
+      text-decoration: none;
+      font-size: 0.9rem;
+      font-weight: 500;
+      transition: color 0.2s;
+      letter-spacing: 0.02em;
+    }
+    .nav-links a:hover { color: var(--white); }
+
+    .nav-cta {
+      background: var(--purple);
+      color: var(--white) !important;
+      padding: 0.5rem 1.2rem;
+      border-radius: 6px;
+      font-weight: 600 !important;
+      transition: background 0.2s, box-shadow 0.2s !important;
+    }
+    .nav-cta:hover {
+      background: var(--violet) !important;
+      box-shadow: 0 0 20px rgba(168, 85, 247, 0.4) !important;
+      color: var(--white) !important;
+    }
+
+    /* ── HERO ── */
+    .hero {
+      position: relative;
+      z-index: 1;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 8rem 5% 5rem;
+    }
+
+    .hero-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      background: rgba(124, 58, 237, 0.15);
+      border: 1px solid rgba(124, 58, 237, 0.4);
+      color: var(--glow);
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      padding: 0.35rem 0.9rem;
+      border-radius: 100px;
+      margin-bottom: 2rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+    .hero-badge::before {
+      content: '';
+      width: 6px; height: 6px;
+      background: var(--glow);
+      border-radius: 50%;
+      animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(0.8); }
+    }
+
+    .hero h1 {
+      font-size: clamp(2.8rem, 6vw, 5.5rem);
+      font-weight: 700;
+      line-height: 1.05;
+      letter-spacing: -0.03em;
+      color: var(--white);
+      margin-bottom: 1.5rem;
+      max-width: 800px;
+    }
+
+    .hero h1 .highlight {
+      background: linear-gradient(135deg, var(--violet), var(--glow));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .hero p {
+      font-size: 1.15rem;
+      color: var(--muted);
+      max-width: 540px;
+      margin-bottom: 2.5rem;
+      line-height: 1.7;
+    }
+
+    .hero-btns {
+      display: flex;
+      gap: 1rem;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .btn-primary {
+      background: var(--purple);
+      color: var(--white);
+      text-decoration: none;
+      padding: 0.85rem 2rem;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 0.95rem;
+      transition: all 0.2s;
+      box-shadow: 0 0 30px rgba(124, 58, 237, 0.3);
+    }
+    .btn-primary:hover {
+      background: var(--violet);
+      box-shadow: 0 0 40px rgba(168, 85, 247, 0.5);
+      transform: translateY(-1px);
+    }
+
+    .btn-secondary {
+      background: transparent;
+      color: var(--text);
+      text-decoration: none;
+      padding: 0.85rem 2rem;
+      border-radius: 8px;
+      font-weight: 500;
+      font-size: 0.95rem;
+      border: 1px solid var(--border);
+      transition: all 0.2s;
+    }
+    .btn-secondary:hover {
+      border-color: var(--purple);
+      color: var(--white);
+      transform: translateY(-1px);
+    }
+
+    /* ── STATS BAR ── */
+    .stats-bar {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      justify-content: center;
+      gap: 3rem;
+      flex-wrap: wrap;
+      padding: 2.5rem 5%;
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+      background: rgba(15,15,26,0.6);
+    }
+    .stat { text-align: center; }
+    .stat-num {
+      font-family: var(--font-mono);
+      font-size: 1.8rem;
+      font-weight: 700;
+      color: var(--white);
+    }
+    .stat-num span { color: var(--glow); }
+    .stat-label { font-size: 0.8rem; color: var(--muted); margin-top: 0.2rem; letter-spacing: 0.05em; text-transform: uppercase; }
+
+    /* ── SECTIONS ── */
+    section {
+      position: relative;
+      z-index: 1;
+      padding: 6rem 5%;
+    }
+
+    .section-label {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      color: var(--glow);
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      margin-bottom: 0.8rem;
+    }
+
+    .section-title {
+      font-size: clamp(1.8rem, 3.5vw, 2.8rem);
+      font-weight: 700;
+      color: var(--white);
+      letter-spacing: -0.025em;
+      line-height: 1.15;
+      margin-bottom: 1rem;
+    }
+
+    .section-sub {
+      color: var(--muted);
+      font-size: 1rem;
+      max-width: 480px;
+      line-height: 1.7;
+    }
+
+    .section-header {
+      margin-bottom: 3.5rem;
+    }
+
+    /* ── AGENT CARDS ── */
+    .agents-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+      gap: 1.5rem;
+    }
+
+    .agent-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 2rem;
+      position: relative;
+      overflow: hidden;
+      transition: transform 0.2s, border-color 0.2s, box-shadow 0.2s;
+    }
+    .agent-card:hover {
+      transform: translateY(-4px);
+      border-color: rgba(124, 58, 237, 0.5);
+      box-shadow: 0 8px 40px rgba(124, 58, 237, 0.15);
+    }
+    .agent-card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 2px;
+      background: linear-gradient(90deg, var(--purple), var(--glow));
+      opacity: 0;
+      transition: opacity 0.2s;
+    }
+    .agent-card:hover::before { opacity: 1; }
+
+    .agent-icon {
+      width: 52px; height: 52px;
+      background: rgba(124, 58, 237, 0.15);
+      border: 1px solid rgba(124, 58, 237, 0.3);
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.4rem;
+      margin-bottom: 1.2rem;
+    }
+
+    .agent-tag {
+      display: inline-block;
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      color: var(--glow);
+      background: rgba(192, 132, 252, 0.1);
+      border: 1px solid rgba(192, 132, 252, 0.2);
+      padding: 0.2rem 0.6rem;
+      border-radius: 4px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      margin-bottom: 0.8rem;
+    }
+
+    .agent-card h3 {
+      font-size: 1.25rem;
+      font-weight: 600;
+      color: var(--white);
+      margin-bottom: 0.6rem;
+      letter-spacing: -0.01em;
+    }
+
+    .agent-card p {
+      color: var(--muted);
+      font-size: 0.9rem;
+      line-height: 1.65;
+      margin-bottom: 1.5rem;
+    }
+
+    .agent-features {
+      list-style: none;
+      margin-bottom: 1.8rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.4rem;
+    }
+    .agent-features li {
+      font-size: 0.85rem;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .agent-features li::before {
+      content: '→';
+      color: var(--glow);
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+    }
+
+    .agent-card-footer {
+      display: flex;
+      gap: 0.8rem;
+    }
+
+    .btn-demo {
+      flex: 1;
+      background: var(--purple);
+      color: var(--white);
+      text-decoration: none;
+      padding: 0.65rem 1rem;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 0.85rem;
+      text-align: center;
+      transition: all 0.2s;
+      border: none;
+      cursor: pointer;
+    }
+    .btn-demo:hover {
+      background: var(--violet);
+      box-shadow: 0 0 20px rgba(168, 85, 247, 0.4);
+    }
+
+    .btn-outline {
+      flex: 1;
+      background: transparent;
+      color: var(--text);
+      text-decoration: none;
+      padding: 0.65rem 1rem;
+      border-radius: 8px;
+      font-weight: 500;
+      font-size: 0.85rem;
+      text-align: center;
+      border: 1px solid var(--border);
+      transition: all 0.2s;
+      cursor: pointer;
+    }
+    .btn-outline:hover {
+      border-color: var(--purple);
+      color: var(--white);
+    }
+
+    /* ── HOW IT WORKS ── */
+    .how-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 1.5rem;
+    }
+
+    .how-step {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.8rem;
+    }
+
+    .step-num {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      color: var(--muted);
+      letter-spacing: 0.1em;
+      margin-bottom: 1rem;
+    }
+
+    .step-icon {
+      font-size: 1.6rem;
+      margin-bottom: 0.8rem;
+    }
+
+    .how-step h4 {
+      font-size: 1rem;
+      font-weight: 600;
+      color: var(--white);
+      margin-bottom: 0.5rem;
+    }
+
+    .how-step p {
+      font-size: 0.85rem;
+      color: var(--muted);
+      line-height: 1.6;
+    }
+
+    /* ── PRICING ── */
+    .pricing-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 1.5rem;
+      max-width: 900px;
+    }
+
+    .pricing-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 2rem;
+      position: relative;
+    }
+
+    .pricing-card.featured {
+      border-color: rgba(124, 58, 237, 0.6);
+      background: linear-gradient(135deg, rgba(124, 58, 237, 0.08), rgba(15,15,26,1));
+      box-shadow: 0 0 40px rgba(124, 58, 237, 0.12);
+    }
+
+    .featured-badge {
+      position: absolute;
+      top: -1px; right: 1.5rem;
+      background: var(--purple);
+      color: var(--white);
+      font-family: var(--font-mono);
+      font-size: 0.65rem;
+      padding: 0.3rem 0.8rem;
+      border-radius: 0 0 8px 8px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .pricing-name {
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      margin-bottom: 0.5rem;
+    }
+
+    .pricing-price {
+      font-family: var(--font-mono);
+      font-size: 2.4rem;
+      font-weight: 700;
+      color: var(--white);
+      line-height: 1;
+      margin-bottom: 0.3rem;
+    }
+    .pricing-price span { font-size: 1rem; color: var(--muted); font-weight: 400; }
+
+    .pricing-desc {
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-bottom: 1.5rem;
+      line-height: 1.5;
+    }
+
+    .pricing-features {
+      list-style: none;
+      margin-bottom: 1.8rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.6rem;
+    }
+    .pricing-features li {
+      font-size: 0.88rem;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+    }
+    .pricing-features li::before {
+      content: '✓';
+      color: var(--glow);
+      font-weight: 700;
+      font-size: 0.8rem;
+      min-width: 14px;
+    }
+
+    /* ── CONTACT ── */
+    .contact-wrapper {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4rem;
+      align-items: start;
+      max-width: 900px;
+    }
+
+    .contact-info p {
+      color: var(--muted);
+      font-size: 0.9rem;
+      line-height: 1.7;
+      margin-bottom: 2rem;
+    }
+
+    .contact-item {
+      display: flex;
+      align-items: center;
+      gap: 0.8rem;
+      margin-bottom: 1rem;
+    }
+    .contact-item-icon {
+      width: 36px; height: 36px;
+      background: rgba(124, 58, 237, 0.12);
+      border: 1px solid rgba(124, 58, 237, 0.25);
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.9rem;
+    }
+    .contact-item-text { font-size: 0.88rem; color: var(--text); }
+    .contact-item-label { font-size: 0.72rem; color: var(--muted); }
+
+    .contact-form {
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+
+    .form-group { display: flex; flex-direction: column; gap: 0.4rem; }
+    .form-group label { font-size: 0.8rem; color: var(--muted); font-weight: 500; letter-spacing: 0.04em; }
+
+    .form-group input,
+    .form-group textarea,
+    .form-group select {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      font-family: var(--font-display);
+      font-size: 0.9rem;
+      padding: 0.75rem 1rem;
+      outline: none;
+      transition: border-color 0.2s;
+      width: 100%;
+    }
+    .form-group input:focus,
+    .form-group textarea:focus,
+    .form-group select:focus {
+      border-color: var(--purple);
+    }
+    .form-group select { appearance: none; cursor: pointer; }
+    .form-group textarea { resize: vertical; min-height: 100px; }
+
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+
+    .submit-btn {
+      background: var(--purple);
+      color: var(--white);
+      border: none;
+      border-radius: 8px;
+      font-family: var(--font-display);
+      font-size: 0.95rem;
+      font-weight: 600;
+      padding: 0.85rem 1.5rem;
+      cursor: pointer;
+      transition: all 0.2s;
+      width: 100%;
+    }
+    .submit-btn:hover {
+      background: var(--violet);
+      box-shadow: 0 0 25px rgba(168, 85, 247, 0.4);
+    }
+
+    /* ── FOOTER ── */
+    footer {
+      position: relative;
+      z-index: 1;
+      border-top: 1px solid var(--border);
+      padding: 2.5rem 5%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 1rem;
+    }
+
+    .footer-logo {
+      font-family: var(--font-mono);
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: var(--white);
+    }
+    .footer-logo span { color: var(--glow); }
+
+    footer p { font-size: 0.8rem; color: var(--muted); }
+
+    /* ── RESPONSIVE ── */
+    @media (max-width: 768px) {
+      .nav-links { display: none; }
+      .contact-wrapper { grid-template-columns: 1fr; gap: 2.5rem; }
+      .form-row { grid-template-columns: 1fr; }
+      .stats-bar { gap: 2rem; }
+    }
+
+    /* ── SCROLL REVEAL ── */
+    .reveal {
+      opacity: 0;
+      transform: translateY(24px);
+      transition: opacity 0.6s ease, transform 0.6s ease;
+    }
+    .reveal.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* ── TERMINAL CURSOR ── */
+    @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
+    .cursor {
+      display: inline-block;
+      width: 3px;
+      height: 1em;
+      background: var(--glow);
+      vertical-align: middle;
+      margin-left: 4px;
+      animation: blink 1.1s step-end infinite;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Ambient glow -->
+  <div class="orb orb-1"></div>
+  <div class="orb orb-2"></div>
+
+  <!-- NAV -->
+  <nav>
+    <div class="nav-logo">AI<span>_</span>Agents<span>.</span>Studio</div>
+    <ul class="nav-links">
+      <li><a href="#agents">Agents</a></li>
+      <li><a href="#how">How It Works</a></li>
+      <li><a href="#pricing">Pricing</a></li>
+      <li><a href="#contact" class="nav-cta">Get Started</a></li>
+    </ul>
+  </nav>
+
+  <!-- HERO -->
+  <section class="hero">
+    <div class="hero-badge">Available for new clients</div>
+    <h1>AI Agents That<br><span class="highlight">Work While You Sleep</span></h1>
+    <p>Custom-built AI agents that automate your workflows, handle client interactions, and grow your business — without hiring a team.</p>
+    <div class="hero-btns">
+      <a href="#agents" class="btn-primary">See Live Demos</a>
+      <a href="#contact" class="btn-secondary">Book a Free Call</a>
+    </div>
+  </section>
+
+  <!-- STATS -->
+  <div class="stats-bar">
+    <div class="stat">
+      <div class="stat-num">2<span>+</span></div>
+      <div class="stat-label">Agents Deployed</div>
+    </div>
+    <div class="stat">
+      <div class="stat-num">10x<span></span></div>
+      <div class="stat-label">Productivity Gain</div>
+    </div>
+    <div class="stat">
+      <div class="stat-num">24<span>/7</span></div>
+      <div class="stat-label">Always Running</div>
+    </div>
+    <div class="stat">
+      <div class="stat-num">0<span>h</span></div>
+      <div class="stat-label">Downtime</div>
+    </div>
+  </div>
+
+  <!-- AGENTS -->
+  <section id="agents">
+    <div class="section-header reveal">
+      <div class="section-label">// Live Demos</div>
+      <h2 class="section-title">Meet the Agents</h2>
+      <p class="section-sub">Click "Try Demo" on any agent below to see it in action — no login required.</p>
+    </div>
+    <div class="agents-grid">
+
+      <!-- Agent 1 -->
+      <div class="agent-card reveal">
+        <div class="agent-icon">🧠</div>
+        <div class="agent-tag">Second Brain OS</div>
+        <h3>Knowledge Agent</h3>
+        <p>An intelligent agent that organizes, searches, and retrieves information from your second brain instantly — like having a personal research assistant on call 24/7.</p>
+        <ul class="agent-features">
+          <li>Instant knowledge retrieval</li>
+          <li>Auto-categorizes new information</li>
+          <li>Answers questions from your own notes</li>
+          <li>Connects ideas across documents</li>
+        </ul>
+        <div class="agent-card-footer">
+          <a href="#contact" class="btn-demo">Try Demo →</a>
+          <a href="#contact" class="btn-outline">Learn More</a>
+        </div>
+      </div>
+
+      <!-- Agent 2 -->
+      <div class="agent-card reveal">
+        <div class="agent-icon">⚡</div>
+        <div class="agent-tag">Automation OS</div>
+        <h3>Workflow Automation Agent</h3>
+        <p>A powerful agent that handles repetitive business tasks automatically — from sending emails to updating records — so you can focus on what matters.</p>
+        <ul class="agent-features">
+          <li>Runs on autopilot 24/7</li>
+          <li>Integrates with your existing tools</li>
+          <li>Custom triggers and actions</li>
+          <li>Real-time status dashboard</li>
+        </ul>
+        <div class="agent-card-footer">
+          <a href="#contact" class="btn-demo">Try Demo →</a>
+          <a href="#contact" class="btn-outline">Learn More</a>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- HOW IT WORKS -->
+  <section id="how" style="background: rgba(15,15,26,0.5);">
+    <div class="section-header reveal">
+      <div class="section-label">// Process</div>
+      <h2 class="section-title">How It Works</h2>
+      <p class="section-sub">From first call to deployed agent — usually in under a week.</p>
+    </div>
+    <div class="how-grid">
+      <div class="how-step reveal">
+        <div class="step-num">STEP 01</div>
+        <div class="step-icon">📞</div>
+        <h4>Discovery Call</h4>
+        <p>We talk about your business, your bottlenecks, and where an AI agent would save you the most time and money.</p>
+      </div>
+      <div class="how-step reveal">
+        <div class="step-num">STEP 02</div>
+        <div class="step-icon">🔧</div>
+        <h4>Custom Build</h4>
+        <p>I build your agent from scratch, trained on your workflows and integrated with the tools you already use.</p>
+      </div>
+      <div class="how-step reveal">
+        <div class="step-num">STEP 03</div>
+        <div class="step-icon">🚀</div>
+        <h4>Deploy & Test</h4>
+        <p>We test it together, make any tweaks, and then deploy it live in your environment with full documentation.</p>
+      </div>
+      <div class="how-step reveal">
+        <div class="step-num">STEP 04</div>
+        <div class="step-icon">📈</div>
+        <h4>Ongoing Support</h4>
+        <p>Your agent grows with your business. I provide ongoing updates and support to keep it running at peak performance.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- PRICING -->
+  <section id="pricing">
+    <div class="section-header reveal">
+      <div class="section-label">// Pricing</div>
+      <h2 class="section-title">Simple, Transparent Pricing</h2>
+      <p class="section-sub">No hidden fees. You own the agent after delivery.</p>
+    </div>
+    <div class="pricing-grid reveal">
+
+      <div class="pricing-card">
+        <div class="pricing-name">Starter</div>
+        <div class="pricing-price">$497 <span>/ agent</span></div>
+        <div class="pricing-desc">One focused agent for one specific task. Perfect for testing AI automation.</div>
+        <ul class="pricing-features">
+          <li>1 custom AI agent</li>
+          <li>1 tool integration</li>
+          <li>2 weeks support</li>
+          <li>Video walkthrough</li>
+          <li>You own the code</li>
+        </ul>
+        <a href="#contact" class="btn-demo">Get Started</a>
+      </div>
+
+      <div class="pricing-card featured">
+        <div class="featured-badge">Most Popular</div>
+        <div class="pricing-name">Pro</div>
+        <div class="pricing-price">$997 <span>/ agent</span></div>
+        <div class="pricing-desc">A fully custom agent built around your entire workflow — end to end.</div>
+        <ul class="pricing-features">
+          <li>1 advanced AI agent</li>
+          <li>Up to 5 integrations</li>
+          <li>30 days priority support</li>
+          <li>Live demo + documentation</li>
+          <li>Performance dashboard</li>
+          <li>Free iteration round</li>
+        </ul>
+        <a href="#contact" class="btn-demo">Get Started</a>
+      </div>
+
+    </div>
+    <p style="margin-top:1.5rem; color: var(--muted); font-size:0.85rem;">Need something custom? <a href="#contact" style="color:var(--glow); text-decoration:none;">Let's talk →</a></p>
+  </section>
+
+  <!-- CONTACT -->
+  <section id="contact" style="background: rgba(15,15,26,0.5);">
+    <div class="contact-wrapper">
+      <div class="contact-info reveal">
+        <div class="section-label">// Contact</div>
+        <h2 class="section-title">Ready to Automate<br>Your Business?</h2>
+        <p>Tell me what you need and I'll get back to you within 24 hours with a plan and a price. No commitment required.</p>
+        <div class="contact-item">
+          <div class="contact-item-icon">✉️</div>
+          <div>
+            <div class="contact-item-text">hello@aiagentsstudio.com</div>
+            <div class="contact-item-label">Email</div>
+          </div>
+        </div>
+        <div class="contact-item">
+          <div class="contact-item-icon">⏱️</div>
+          <div>
+            <div class="contact-item-text">Within 24 hours</div>
+            <div class="contact-item-label">Response Time</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="contact-form reveal">
+        <div class="form-row">
+          <div class="form-group">
+            <label>Your Name</label>
+            <input type="text" placeholder="John Smith" />
+          </div>
+          <div class="form-group">
+            <label>Email Address</label>
+            <input type="email" placeholder="john@company.com" />
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Business Type</label>
+          <select>
+            <option value="">Select your industry...</option>
+            <option>E-commerce</option>
+            <option>Real Estate</option>
+            <option>Consulting / Agency</option>
+            <option>SaaS / Tech</option>
+            <option>Healthcare</option>
+            <option>Other</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>What do you want to automate?</label>
+          <textarea placeholder="e.g. I want to automate my customer follow-up emails and lead qualification..."></textarea>
+        </div>
+        <button class="submit-btn">Send Message →</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- FOOTER -->
+  <footer>
+    <div class="footer-logo">AI<span>_</span>Agents<span>.</span>Studio</div>
+    <p>© 2026 AI Agents Studio. All rights reserved.</p>
+    <p style="color: var(--muted); font-size:0.78rem; font-family: var(--font-mono);">Built with ❤️ + AI</p>
+  </footer>
+
+  <script>
+    // Scroll reveal
+    const revealEls = document.querySelectorAll('.reveal');
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach((e, i) => {
+        if (e.isIntersecting) {
+          setTimeout(() => e.target.classList.add('visible'), i * 80);
+          observer.unobserve(e.target);
+        }
+      });
+    }, { threshold: 0.12 });
+    revealEls.forEach(el => observer.observe(el));
+  </script>
+</body>
+</html>
